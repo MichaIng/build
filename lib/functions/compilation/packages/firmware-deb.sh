@@ -84,6 +84,9 @@ function compile_firmware() {
 	# amd_sev and amdtee: amd64-microcode ships them too (except jammy). Check its file list on updates.
 	run_host_command_logged rm -rf "${fw_temp_dir}/${fw_dir}/lib/firmware/"{amd-ucode,intel-ucode,amdtee} "${fw_temp_dir}/${fw_dir}/lib/firmware/amd/amd_sev_"*.sbin
 
+	# Remove unused firmware, mostly for certain laptops, smartphones, and handhelds
+	run_host_command_logged rm -R "${fw_temp_dir}/${fw_dir}/lib/firmware/"{adsp*,airoha,ath10k/WCN3990,ath12k,awinic,cirrus,nanosic,novatek,nvidia,qca,qcom,renesas_usb_fw.mem,seekwave}
+
 	# Show the size of the firmware directory in a tree if debugging
 	if [[ "${SHOW_DEBUG}" == "yes" ]]; then
 		run_host_command_logged tree -C --du -h -L 1 "${fw_temp_dir}/${fw_dir}"/lib/firmware "|| true" # do not fail
