@@ -1,17 +1,6 @@
 /dts-v1/;
 /plugin/;
 
-/ {
-	compatible = "rockchip,rk3399";
-};
-
-&{/aliases} {
-	spi0 = "/spi@ff1c0000";
-	spi1 = "/spi@ff1d0000";
-	spi2 = "/spi@ff1e0000";
-	spi3 = "/spi@ff1f0000";
-};
-
 &spi0 {
 	#address-cells = <1>;
 	#size-cells = <0>;
