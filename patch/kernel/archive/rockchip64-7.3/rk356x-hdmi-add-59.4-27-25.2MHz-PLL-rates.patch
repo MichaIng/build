@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MichaIng <micha@dietpi.com>
+Date: Fri, 4 Dec 2026 16:45:00 +0100
+Subject: clk: rockchip: rk3568: Add 59.4, 27 and 25.2 MHz HDMI clocks
+
+The Waveshare 3.4" round HDMI display has an 800x800@60 Hz DTD with
+a 59.4 MHz pixel clock as its only native mode. Its CTA block
+additionally lists 720x480 (VIC 2/3), 1440x480i (VIC 6/7) and 640x480
+(VIC 1), using 27 MHz and 25.175 MHz, as well as 1280x720 (VIC 4/19).
+
+None of these rates, except 74.25 MHz, are in rk3568_pll_rates. Hence
+dw_hdmi_rockchip_mode_valid() rejects all those modes with
+MODE_NOCLOCK, as clk_round_rate() on the HDMI ref clock (HPLL) cannot
+reach them within 0.1%. Only 1280x720 remains, which the panel does not
+display.
+
+Add integer PLL settings for the missing rates:
+- 59.4 MHz: 24 MHz / 2 * 99 / (5 * 4), VCO 1188 MHz like 74.25 MHz
+- 27 MHz:   24 MHz / 4 * 189 / (7 * 6), VCO 1134 MHz like 31.5 MHz
+- 25.2 MHz: 24 MHz / 4 * 147 / (7 * 5), VCO 882 MHz
+
+25.2 MHz also covers the 25.175 MHz and 27 MHz the 27.027 MHz variants
+of VIC 1/2/3 within the 0.1% tolerance of mode_valid().
+
+Signed-off-by: MichaIng <micha@dietpi.com>
+---
+ drivers/clk/rockchip/clk-rk3568.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/drivers/clk/rockchip/clk-rk3568.c b/drivers/clk/rockchip/clk-rk3568.c
+index 111111111111..222222222222 100644
+--- a/drivers/clk/rockchip/clk-rk3568.c
++++ b/drivers/clk/rockchip/clk-rk3568.c
+@@ -91,9 +91,12 @@ static struct rockchip_pll_rate_table rk3568_pll_rates[] = {
+ 	RK3036_PLL_RATE(96000000, 1, 96, 6, 4, 1, 0),
+ 	RK3036_PLL_RATE(78750000, 4, 315, 6, 4, 1, 0),
+ 	RK3036_PLL_RATE(74250000, 2, 99, 4, 4, 1, 0),
++	RK3036_PLL_RATE(59400000, 2, 99, 5, 4, 1, 0),
+ 	RK3036_PLL_RATE(51200000, 1, 64, 6, 5, 1, 0),
+ 	RK3036_PLL_RATE(33300000, 4, 111, 5, 4, 1, 0),
+ 	RK3036_PLL_RATE(31500000, 4, 189, 6, 6, 1, 0),
++	RK3036_PLL_RATE(27000000, 4, 189, 7, 6, 1, 0),
++	RK3036_PLL_RATE(25200000, 4, 147, 7, 5, 1, 0),
+ 	{ /* sentinel */ },
+ };
+ 
+-- 
+Armbian
+
