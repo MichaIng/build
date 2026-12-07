@@ -12,4 +12,6 @@ BOOT_LOGO="desktop"
 
 BOOTCONFIG="rock-4c-plus-rk3399_defconfig"
 
+# Radxa ships the 800 MHz DDR blob for the ROCK 4C+ (RK3399-T)
+DDR_BLOB="rk33/rk3399_ddr_800MHz_v1.27.bin"
 source "${SRC}/config/sources/vendors/radxa/rk3399-uboot.conf.sh"
