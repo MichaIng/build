@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MichaIng <micha@dietpi.com>
+Date: Mon, 7 Dec 2026 14:30:00 +0100
+Subject: arm64: dts: rockchip: rock-4c-plus: describe the Ethernet PHY
+
+Like on the ROCK Pi 4 (board-rockpi4-gmac-describe-phy.patch), the
+ROCK 4C+ gmac node has no mdio node, so stmmac scans the whole MDIO
+bus. The RTL8211F-VD answers at its strapped address 1 and at the
+Realtek broadcast address 0, so two phy_devices are created for one
+chip. end0 may attach to the one at address 0, and on system suspend
+phylib suspends the unattached one, writing BMCR_PDOWN into the same
+PHY.
+
+Describe the PHY at address 1 and point phy-handle at it. The address
+follows from the straps in the ROCK 4C+ V1.411 schematic: PHYAD0 (RXD3)
+is pulled up via R6823, PHYAD1 (RXC) and PHYAD2 (RXCTL) are pulled down
+via R6825 and R6827.
+
+Signed-off-by: MichaIng <micha@dietpi.com>
+---
+ arch/arm64/boot/dts/rockchip/rk3399-rock-4c-plus.dts | 11 ++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/rockchip/rk3399-rock-4c-plus.dts b/arch/arm64/boot/dts/rockchip/rk3399-rock-4c-plus.dts
+index 111111111111..222222222222 100644
+--- a/arch/arm64/boot/dts/rockchip/rk3399-rock-4c-plus.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3399-rock-4c-plus.dts
+@@ -175,6 +175,7 @@ &gmac {
+ 	clock_in_out = "input";
+ 	phy-supply = <&vcc3v3_phy1>;
+ 	phy-mode = "rgmii";
++	phy-handle = <&rgmii_phy>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&rgmii_pins>;
+ 	snps,reset-gpio = <&gpio3 RK_PB7 GPIO_ACTIVE_LOW>;
+@@ -183,6 +184,16 @@ &gmac {
+ 	tx_delay = <0x2a>;
+ 	rx_delay = <0x21>;
+ 	status = "okay";
++
++	mdio {
++		compatible = "snps,dwmac-mdio";
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		rgmii_phy: ethernet-phy@1 {
++			reg = <1>;
++		};
++	};
+ };
+ 
+ &gpu {
+-- 
+Armbian
+
