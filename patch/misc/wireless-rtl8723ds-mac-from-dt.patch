@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MichaIng <micha@dietpi.com>
+Date: Wed, 9 Dec 2026 21:30:00 +0100
+Subject: rtl8723ds: use MAC address from device tree if eFuse has none
+
+If the eFuse holds no valid MAC address, the driver assigns 00:e0:4c with 3
+random bytes on every load. Try the device tree first, e.g. local-mac-address
+set by U-Boot from eth1addr via the ethernet1 alias, so the MAC is stable.
+
+Bootloader-generated addresses are locally administered, which
+rtw_macaddr_cfg() rejects to reserve that bit for virtual interface addresses.
+Do so only if multiple interfaces are configured (concurrent mode).
+
+Signed-off-by: MichaIng <micha@dietpi.com>
+---
+ drivers/net/wireless/rtl8723ds/core/rtw_ieee80211.c |  3 ++-
+ drivers/net/wireless/rtl8723ds/hal/hal_com.c        | 12 ++++++++++++
+ 2 files changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/net/wireless/rtl8723ds/core/rtw_ieee80211.c b/drivers/net/wireless/rtl8723ds/core/rtw_ieee80211.c
+index 918d44c..f6440bb 100644
+--- a/drivers/net/wireless/rtl8723ds/core/rtw_ieee80211.c
++++ b/drivers/net/wireless/rtl8723ds/core/rtw_ieee80211.c
+@@ -1410,7 +1410,8 @@ void rtw_macaddr_cfg(u8 *out, const u8 *hw_mac_addr)
+ 	}
+ 
+ err_chk:
+-	if (rtw_check_invalid_mac_address(mac, _TRUE) == _TRUE) {
++	/* The local bit is reserved for virtual interface addresses only with multiple interfaces */
++	if (rtw_check_invalid_mac_address(mac, CONFIG_IFACE_NUMBER > 1) == _TRUE) {
+ #if DEFAULT_RANDOM_MACADDR
+ 		RTW_ERR("invalid mac addr:"MAC_FMT", assign random MAC\n", MAC_ARG(mac));
+ 		*((u32 *)(&mac[2])) = rtw_random32();
+diff --git a/drivers/net/wireless/rtl8723ds/hal/hal_com.c b/drivers/net/wireless/rtl8723ds/hal/hal_com.c
+index 525309e..4cc1fb3 100644
+--- a/drivers/net/wireless/rtl8723ds/hal/hal_com.c
++++ b/drivers/net/wireless/rtl8723ds/hal/hal_com.c
+@@ -23,6 +23,9 @@
+ #include "hal_com_h2c.h"
+ 
+ #include "hal_data.h"
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
++#include <linux/of_net.h>
++#endif
+ 
+ /* #define CONFIG_GTK_OL_DBG */
+ 
+@@ -9068,6 +9071,15 @@ bypass_hw_pg:
+ 	}
+ #endif
+ 
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
++	/* check device tree, e.g. local-mac-address set by the bootloader */
++	if (of_get_mac_address(dvobj_to_dev(adapter_to_dvobj(adapter))->of_node, addr) == 0) {
++		RTW_INFO("%s: using MAC address from device tree\n", __func__);
++		_rtw_memcpy(hal_data->EEPROMMACAddr, addr, ETH_ALEN);
++		goto exit;
++	}
++#endif
++
+ 	_rtw_memset(hal_data->EEPROMMACAddr, 0, ETH_ALEN);
+ 	ret = _FAIL;
+ 
