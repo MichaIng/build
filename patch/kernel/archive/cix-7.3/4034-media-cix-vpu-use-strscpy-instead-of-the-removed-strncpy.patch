@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MichaIng <micha@dietpi.com>
+Date: Wed, 9 Dec 2026 16:46:43 +0100
+Subject: media: cix-vpu: use strscpy() instead of the removed
+ strncpy()
+
+Linux 7.2 removed strncpy() from the kernel, so the VPU driver fails to
+build with an implicit declaration of it. Copy the video device name with
+strscpy(), which also always NUL-terminates it. The 2-argument form takes
+the size of the destination array.
+---
+ drivers/media/platform/cix-vpu/if/v4l2/mvx_ext_v4l2.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/media/platform/cix-vpu/if/v4l2/mvx_ext_v4l2.c b/drivers/media/platform/cix-vpu/if/v4l2/mvx_ext_v4l2.c
+index b66b07a..cc8bd1b 100755
+--- a/drivers/media/platform/cix-vpu/if/v4l2/mvx_ext_v4l2.c
++++ b/drivers/media/platform/cix-vpu/if/v4l2/mvx_ext_v4l2.c
+@@ -122,7 +122,7 @@ static int mvx_ext_if_register_device(struct mvx_ext_if *ext,
+                 V4L2_CAP_VIDEO_M2M_MPLANE |
+                 V4L2_CAP_EXT_PIX_FORMAT |
+                 V4L2_CAP_STREAMING;
+-    strncpy(ext->vdev.name, name, sizeof(ext->vdev.name));
++    strscpy(ext->vdev.name, name);
+ 
+     video_set_drvdata(&ext->vdev, ext);
+ 
+-- 
+Armbian
