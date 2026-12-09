@@ -760,6 +760,9 @@ driver_rtl8723DS() {
 		sed -i '/source "drivers\/net\/wireless\/ti\/Kconfig"/a source "drivers\/net\/wireless\/rtl8723ds\/Kconfig"' \
 			"$kerneldir/drivers/net/wireless/Kconfig"
 
+		# Use MAC address from device tree (e.g. local-mac-address set by U-Boot via ethernet1 alias) if eFuse has none
+		process_patch_file "${SRC}/patch/misc/wireless-rtl8723ds-mac-from-dt.patch" "applying"
+
 		display_alert "Done adding" "Wireless drivers for Realtek 8723DS chipsets ${rtl8723dsver}" "info"
 	else
 		display_alert "Skipping" "Wireless drivers for Realtek 8723DS chipsets" "info"
