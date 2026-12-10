@@ -1,0 +1,90 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MichaIng <micha@dietpi.com>
+Date: Thu, 10 Dec 2026 14:24:53 +0000
+Subject: [PATCH] phy: rockchip: snps-pcie3: load PHY firmware on RK3568
+
+Boot the RK3568 PCIe 3.0 PHY from SRAM with the firmware from the
+Rockchip BSP, like the vendor kernel does.
+
+With the ROM firmware, link training on bifurcated lanes fails randomly.
+The NanoPi R5C loses its first RTL8125 in most warm reboots: the link
+stays in Poll.Active. With this firmware, all tested boots succeed.
+
+The build system adds phy-rockchip-snps-pcie3.fw from the Rockchip
+kernel sources.
+---
+ .../phy/rockchip/phy-rockchip-snps-pcie3.c    | 33 +++++++++++++++++--
+ 1 file changed, 31 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/phy/rockchip/phy-rockchip-snps-pcie3.c b/drivers/phy/rockchip/phy-rockchip-snps-pcie3.c
+index ce7d8db..0c3d9a4 100644
+--- a/drivers/phy/rockchip/phy-rockchip-snps-pcie3.c
++++ b/drivers/phy/rockchip/phy-rockchip-snps-pcie3.c
+@@ -24,9 +24,15 @@
+ 
+ /* Register for RK3568 */
+ #define GRF_PCIE30PHY_CON1			0x4
++#define GRF_PCIE30PHY_CON4			0x10
+ #define GRF_PCIE30PHY_CON6			0x18
+ #define GRF_PCIE30PHY_CON9			0x24
+ #define GRF_PCIE30PHY_DA_OCM			(BIT(15) | BIT(31))
++#define GRF_PCIE30PHY_SRAM_MAP			(GENMASK(9, 8) | GENMASK(25, 24))
++#define GRF_PCIE30PHY_SRAM_UNMAP		GENMASK(25, 24)
++#define GRF_PCIE30PHY_SRAM_NO_BYPASS		BIT(29)
++#define GRF_PCIE30PHY_SRAM_LD_DONE		(BIT(14) | BIT(30))
++#define GRF_PCIE30PHY_SRAM_LD_PENDING		BIT(30)
+ #define GRF_PCIE30PHY_STATUS0			0x80
+ #define GRF_PCIE30PHY_WR_EN			(0xf << 16)
+ #define SRAM_INIT_DONE(reg)			(reg & BIT(14))
+@@ -96,6 +102,20 @@ static int rockchip_p3phy_set_mode(struct phy *phy, enum phy_mode mode, int subm
+ 	return 0;
+ }
+ 
++/* PHY firmware from the Rockchip BSP, fixes random link training failures */
++static const u16 rk3568_p3phy_fw[] = {
++#include "phy-rockchip-snps-pcie3.fw"
++};
++
++static void rockchip_p3phy_rk3568_load_fw(struct rockchip_p3phy_priv *priv)
++{
++	regmap_write(priv->phy_grf, GRF_PCIE30PHY_CON9, GRF_PCIE30PHY_SRAM_MAP);
++	for (int i = 0; i < ARRAY_SIZE(rk3568_p3phy_fw); i++)
++		writel(rk3568_p3phy_fw[i], priv->mmio + (i << 2));
++	regmap_write(priv->phy_grf, GRF_PCIE30PHY_CON9, GRF_PCIE30PHY_SRAM_UNMAP);
++	regmap_write(priv->phy_grf, GRF_PCIE30PHY_CON4, GRF_PCIE30PHY_SRAM_LD_DONE);
++}
++
+ static int rockchip_p3phy_rk3568_init(struct rockchip_p3phy_priv *priv)
+ {
+ 	struct phy *phy = priv->phy;
+@@ -125,16 +145,25 @@ static int rockchip_p3phy_rk3568_init(struct rockchip_p3phy_priv *priv)
+ 			     GRF_PCIE30PHY_WR_EN & ~RK3568_BIFURCATION_LANE_0_1);
+ 	}
+ 
++	/* Boot the PHY from SRAM instead of ROM */
++	regmap_write(priv->phy_grf, GRF_PCIE30PHY_CON4, GRF_PCIE30PHY_SRAM_LD_PENDING);
++	regmap_write(priv->phy_grf, GRF_PCIE30PHY_CON4, GRF_PCIE30PHY_SRAM_NO_BYPASS);
++
+ 	reset_control_deassert(priv->p30phy);
+ 
+ 	ret = regmap_read_poll_timeout(priv->phy_grf,
+ 				       GRF_PCIE30PHY_STATUS0,
+ 				       reg, SRAM_INIT_DONE(reg),
+ 				       1000, RK_PCIE_SRAM_INIT_TIMEOUT_US);
+-	if (ret)
++	if (ret) {
+ 		dev_err(&priv->phy->dev, "%s: lock failed 0x%x, check input refclk and power supply\n",
+ 		       __func__, reg);
+-	return ret;
++		return ret;
++	}
++
++	rockchip_p3phy_rk3568_load_fw(priv);
++
++	return 0;
+ }
+ 
+ static const struct rockchip_p3phy_ops rk3568_ops = {
+-- 
+2.34.1
+

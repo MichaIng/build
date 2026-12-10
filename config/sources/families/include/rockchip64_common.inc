@@ -54,6 +54,29 @@ function custom_kernel_config__rockchip64_board_drivers() {
 	opts_y+=(CONFIG_USB_ONBOARD_DEV)
 }
 
+# RK3568 PCIe 3.0 PHY firmware from the Rockchip kernel, for rk3568-phy-snps-pcie3-load-firmware.patch.
+# Add it to the kernel tree as a patch generated on every build. The patcher applies it first.
+function kernel_extra_create_patches__rockchip64_pcie3_phy_firmware() {
+	[[ ${LINUXFAMILY} == 'rockchip64' ]] || return 0
+	declare url='https://raw.githubusercontent.com/rockchip-linux/kernel/develop-6.12/drivers/phy/rockchip/phy-rockchip-snps-pcie3.fw'
+	declare target_patch_file="${SRC}/cache/patch/kernel-rockchip64/${BRANCH}-pcie3-phy-firmware.patch"
+	display_alert 'Creating RK3568 PCIe 3.0 PHY firmware patch' "${target_patch_file}" 'info'
+	run_host_command_logged mkdir -p "${target_patch_file%/*}"
+
+	cd "${kernel_work_dir}" || exit_with_error 'Failed to change directory' "${kernel_work_dir}"
+	run_host_command_logged git reset --hard "${kernel_git_revision}"
+	run_host_command_logged git clean -fd
+	run_host_command_logged curl --fail --location --retry 3 --silent --show-error -o drivers/phy/rockchip/phy-rockchip-snps-pcie3.fw "${url}"
+
+	declare version=${KERNEL_MAJOR_MINOR} # for the patch signature
+	export_changes_as_patch_via_git_format_patch # from drivers-harness.sh: commits all changes, writes ${target_patch_file}
+	run_host_command_logged git reset --hard "${kernel_git_revision}"
+
+	# Outer scope variables of kernel_main_patching: space-separated lists, which the patcher applies first
+	kernel_drivers_patch_file="${kernel_drivers_patch_file:+${kernel_drivers_patch_file} }${target_patch_file}"
+	kernel_drivers_patch_hash="${kernel_drivers_patch_hash:+${kernel_drivers_patch_hash} }rockchip64-pcie3-phy-firmware"
+}
+
 # rockchip64 (used mainly for RK3399) legacy kernel 4.4 is dead code
 
 # Common variables:
