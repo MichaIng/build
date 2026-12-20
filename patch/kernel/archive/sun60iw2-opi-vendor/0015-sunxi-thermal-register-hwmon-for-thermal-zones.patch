@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MichaIng <micha@dietpi.com>
+Date: Sun, 20 Dec 2026 02:00:00 +0100
+Subject: thermal: sunxi: register hwmon devices for the thermal zones
+
+Thermal zones defined in the device tree get no hwmon device by default:
+thermal_of sets tzp->no_hwmon, so the sensor driver has to add it with
+devm_thermal_add_hwmon_sysfs(), like the mainline sun8i_thermal driver does.
+The vendor sunxi_thermal driver never did, so lm-sensors and other hwmon
+based tools could not see any SoC temperature.
+
+Add the hwmon attributes for every registered zone. A failure only warns,
+as the thermal zone itself keeps working.
+---
+ bsp/drivers/thermal/sunxi_thermal.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/bsp/drivers/thermal/sunxi_thermal.c b/bsp/drivers/thermal/sunxi_thermal.c
+index 4a40ba3..1c9d2f9 100644
+--- a/bsp/drivers/thermal/sunxi_thermal.c
++++ b/bsp/drivers/thermal/sunxi_thermal.c
+@@ -19,6 +19,7 @@
+ #include <linux/version.h>
+ 
+ #include "sunxi_thermal.h"
++#include "../../../drivers/thermal/thermal_hwmon.h"
+ #if IS_ENABLED(CONFIG_AW_THERMAL_CRITICAL_HANDLER)
+ #include "sunxi_critical_handler.h"
+ #endif
+@@ -1492,6 +1493,10 @@ static int sunxi_ths_register(struct ths_device *tmdev)
+ 							&ths_ops);
+ 		if (IS_ERR(tmdev->sensor[i].tzd))
+ 			return PTR_ERR(tmdev->sensor[i].tzd);
++
++		/* OF thermal zones get no hwmon device on their own */
++		if (devm_thermal_add_hwmon_sysfs(tmdev->dev, tmdev->sensor[i].tzd))
++			sunxi_warn(tmdev->dev, "failed to add hwmon sysfs attributes\n");
+ 	}
+ 
+ 	return 0;
+-- 
+Armbian
+
